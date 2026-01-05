@@ -1,0 +1,1072 @@
+// CHESS
+#include<iostream>
+#include<fstream>
+using namespace std;
+// VARIABLES
+char board[8][8];
+int turn = 1;
+int s_i = 0, s_j = 0;
+int d_i = 0, d_j = 0;
+int b_hint[8][8];
+char history[400][8][8];
+int history_size = 0, max_history = 0;
+int turn_history[400];
+bool enpassent = false;
+ifstream inputs;
+ofstream outputs;
+bool mate = false;
+// FUNCTIONS
+void load_board();
+void display_board(bool dot);
+void player_vs_player();
+void swap(char& a, char& b);
+int game();
+void move_hint(int s_i, int s_j);
+void remove_hint();
+int input(int& a, int& b);
+bool is_move_legal(int s_i, int s_j, int d_i, int d_j, int turn);
+bool is_piece_correct(int s_i, int s_j, int turn);
+bool knight_validition(int s_i, int s_j, int d_i, int d_j, int turn);
+bool is_opponents_piece(int s_i, int s_j, int d_i, int d_j, int turn);
+bool rook_validition(int s_i, int s_j, int d_i, int d_j, int turn);
+bool pawn_validition(int s_i, int s_j, int d_i, int d_j, int turn);
+bool bishop_validition(int s_i, int s_j, int d_i, int d_j, int turn);
+bool queen_validition(int s_i, int s_j, int d_i, int d_j, int turn);
+bool king_validition(int s_i, int s_j, int d_i, int d_j, int turn);
+bool is_king_in_check(int turn);
+bool promotion();
+void save_history();
+bool pre_game();
+void save_game();
+bool checkmate();
+void win_scene();
+bool stalemate();
+bool draw();
+void draw_scene();
+bool castle(int s_i, int s_j, int d_i, int d_j, int turn);
+bool is_box_in_check(int d_i, int d_j, int turn);
+void undo();
+void redo();
+// MAIN
+int main()
+{
+    int choice = 0;
+    while (choice != 3)
+    {
+        cout << "========= CHESS =========\n";
+        cout << "1. PLAYER VS PLAYER\n";
+      //  cout << "2. PLAYER VS BOT\n";
+        cout << "3. EXIT\n";
+        cout << "=========================\n";
+        cout << "ENTER CHOICE : ";
+        cin >> choice;
+        system("cls");
+        switch (choice)
+        {
+        case 1:player_vs_player();
+            break;
+        // case 2:
+        //     break;
+        case 3:cout << "EXIT \n";
+            break;
+        default:cout << "INVALID CHOICE !!!!\n";
+            break;
+        }
+    }
+}
+void player_vs_player()
+{
+    int choice = 0;
+    while (choice != 3)
+    {
+        cout << "========= CHESS =========\n";
+        cout << "1. NEW GAME\n";
+        cout << "2. SAVED GAME\n";
+        cout << "3. EXIT\n";
+        cout << "=========================\n";
+        cout << "ENTER CHOICE : ";
+        cin >> choice;
+        system("cls");
+        switch (choice)
+        {
+        case 1:
+            load_board();
+            game();
+            break;
+        case 2:if (pre_game())
+        {
+            game();
+        }
+              break;
+        case 3:
+            break;
+        default:cout << "INVALID CHOICE !!!!\n";
+            break;
+        }
+    }
+
+}
+int game()
+{
+    int fifty_move = 0;
+    save_game();
+    save_history();
+    bool allow = false;
+    bool resign = false;
+    bool drawn = false;
+    while (!checkmate() && !draw() && fifty_move != 100)
+    {
+        bool break_loop = false;
+        system("cls");
+        if (allow != true)
+            display_board(false);
+        else
+        {
+            display_board(false);
+            cout << "ILLEGAL MOVE !!\n";
+            allow = false;
+        }
+        cout << "SELECT A PIECE : ";
+        while (true)
+        {
+            input(s_i, s_j);
+            if (s_i == 9 && s_j == 9)
+            {
+                undo();
+                break_loop = true;
+                break;
+            }
+            if (s_i == 10 && s_j == 10)
+            {
+                redo();
+                break_loop = true;
+                break;
+            }
+            if (s_i == 11 && s_j == 11)
+            {
+                drawn = true;
+                break;
+            }
+            if (s_i == 12 && s_j == 12)
+            {
+                resign = true;
+                break;
+            }
+            if (is_piece_correct(s_i, s_j, turn))
+            {
+                break;
+            }
+            else
+            {
+                system("cls");
+                display_board(false);
+                cout << "PLEASE ENTER CORRECT INDEX : \n";
+            }
+        }
+        if (drawn == true)
+            break;
+        if (resign == true)
+            break;
+        if (break_loop)
+            continue;
+        move_hint(s_i, s_j);
+        system("cls");
+        display_board(true);
+        cout << "ENTER INDEX TO MOVE : ";
+        input(d_i, d_j);
+        if (d_i == 9 && d_j == 9)
+        {
+            undo();
+            continue;
+        }
+        if (d_i == 10 && d_j == 10)
+        {
+            redo();
+            continue;
+        }
+        if (d_i == 11 && d_j == 11)
+        {
+            drawn = true;
+            break;
+        }
+        if (d_i == 12 && d_j == 12)
+        {
+            resign = true;
+            break;
+        }
+        remove_hint();
+        enpassent = false;
+        bool castle_ = castle(s_i, s_j, d_i, d_j, turn);
+        if (is_move_legal(s_i, s_j, d_i, d_j, turn))
+        {
+            swap(board[s_i][s_j], board[d_i][d_j]);
+            char c = board[s_i][s_j];
+            board[s_i][s_j] = ' ';
+            if (is_king_in_check(turn))
+            {
+                swap(board[s_i][s_j], board[d_i][d_j]);
+                allow = true;
+                board[d_i][d_j] = c;
+            }
+            else
+            {
+                bool k = false;
+                if ((s_i == 6 && d_i == 7) || (s_i == 1 && d_i == 0))
+                {
+                    if ((board[d_i][d_j] == 'p' || board[d_i][d_j] == 'P'))
+                        k = promotion();
+                }
+                if (k != false)
+                {
+                    swap(board[s_i][s_j], board[d_i][d_j]);
+                    fifty_move = 0;
+                }
+                if (k != true)
+                {
+                    if (castle_ == true)
+                    {
+                        if (s_j - d_j == -2)
+                        {
+                            swap(board[d_i][d_j - 1], board[d_i][d_j + 1]);
+                        }
+                        else
+                        {
+                            swap(board[d_i][d_j - 2], board[d_i][d_j + 1]);
+                        }
+                    }
+                    if (enpassent == true)
+                    {
+                        if (turn == 1)
+                            board[d_i - 1][d_j] = ' ';
+                        else
+                            board[d_i + 1][d_j] = ' ';
+                        enpassent = false;
+                        fifty_move = -1;
+                    }
+                    if (board[s_i][s_j] != ' ')
+                    {
+                        board[s_i][s_j] = ' ';
+                        fifty_move = -1;
+                    }
+                    if (turn == 1)
+                        turn = 2;
+                    else
+                        turn = 1;
+                    save_history();
+                    save_game();
+                    fifty_move++;
+                }
+            }
+        }
+        else
+            allow = true;
+    }
+    if (resign == true)
+    {
+        win_scene();
+        return 0;
+    }
+    system("cls");
+    display_board(false);
+
+    if (mate == true)
+        win_scene();
+    else
+        draw_scene();
+    mate = false;
+    return 0;
+}
+bool draw()
+{
+    return stalemate();
+}
+bool stalemate()
+{
+    if (is_king_in_check(turn))
+        return false;
+    for (int i = 0; i < 8; i++)
+    {
+        for (int j = 0; j < 8; j++)
+        {
+            if (is_piece_correct(i, j, turn))
+            {
+                for (int k = 0; k < 8; k++)
+                {
+                    for (int l = 0; l < 8; l++)
+                    {
+                        if (is_move_legal(i, j, k, l, turn))
+                        {
+                            swap(board[i][j], board[k][l]);
+                            char c = board[i][j];
+                            board[i][j] = ' ';
+                            if (!is_king_in_check(turn))
+                            {
+                                swap(board[i][j], board[k][l]);
+                                board[k][l] = c;
+                                return false;
+                            }
+                            swap(board[i][j], board[k][l]);
+                            board[k][l] = c;
+                        }
+
+                    }
+                }
+            }
+        }
+    }
+    return true;
+}
+bool castle(int s_i, int s_j, int d_i, int d_j, int turn)
+{
+    int s = s_j - d_j;
+    if (s_i != d_i)
+        return false;
+    if (s < 0)
+        s *= -1;
+    if (s != 2)
+        return false;
+    if (is_king_in_check(turn))
+        return false;
+    if ((board[d_i][d_j] != ' ' && board[d_i][d_j] != '.') || (board[(d_i + s_i) / 2][(d_j + s_j) / 2] != ' ' && board[(d_i + s_i) / 2][(d_j + s_j) / 2] != '.'))
+        return false;
+    if (s_j - d_j == 2 && (board[d_i][d_j - 1] != ' ' && board[d_i][d_j - 1] != '.'))
+        return false;
+    for (int i = history_size - 1; i >= 0; i--)
+    {
+        if (turn == 1)
+        {
+            if (history[i][s_i][s_j] != 'k')
+                return false;
+            if (s_j - d_j == -2 && history[i][0][7] != 'r')
+                return false;
+            else if (history[i][0][0] != 'r')
+                return false;
+        }
+        if (turn == 2)
+        {
+            if (history[i][s_i][s_j] != 'K')
+                return false;
+            if (s_j - d_j == -2 && history[i][7][7] != 'R')
+                return false;
+            else if (history[i][7][0] != 'R')
+                return false;
+        }
+    }
+    if (is_box_in_check(d_i, d_j, turn) && s_j - d_j == -2)
+        return false;
+    if (is_box_in_check(d_i, d_j - 1, turn) && s_j - d_j == -2)
+        return false;
+    if (is_box_in_check(d_i, d_j, turn) && s_j - d_j == 2)
+        return false;
+    if (is_box_in_check(d_i, d_j + 1, turn) && s_j - d_j == 2)
+        return false;
+    if (is_box_in_check(d_i, d_j - 1, turn) && s_j - d_j == 2)
+        return false;
+    return true;
+}
+bool checkmate()
+{
+    if (!is_king_in_check(turn))
+        return false;
+    for (int i = 0; i < 8; i++)
+    {
+        for (int j = 0; j < 8; j++)
+        {
+            if (is_piece_correct(i, j, turn))
+            {
+                for (int k = 0; k < 8; k++)
+                {
+                    for (int l = 0; l < 8; l++)
+                    {
+                        if (is_move_legal(i, j, k, l, turn))
+                        {
+                            swap(board[i][j], board[k][l]);
+                            char c = board[i][j];
+                            board[i][j] = ' ';
+                            if (!is_king_in_check(turn))
+                            {
+                                swap(board[i][j], board[k][l]);
+                                board[k][l] = c;
+                                return false;
+                            }
+                            swap(board[i][j], board[k][l]);
+                            board[k][l] = c;
+                        }
+
+                    }
+                }
+            }
+        }
+    }
+    mate = true;
+    return true;
+}
+bool promotion()
+{
+    system("cls");
+    cout << "1. q: QUEEN\n";
+    cout << "2. r: ROOK\n";
+    cout << "3. b: BISHOP\n";
+    cout << "4. n: KNIGHT\n";
+    cout << "ENTER CHOICE : ";
+    char choice = '\0';
+    cin >> choice;
+    if (choice == 'q' || choice == 'r' || choice == 'n' || choice == 'b')
+    {
+        if (turn == 1)
+            board[d_i][d_j] = choice;
+        else
+            board[d_i][d_j] = choice - 32;
+        return false;
+    }
+    else
+        return true;
+}
+void move_hint(int s_i, int s_j)
+{
+    for (int i = 0; i < 8; i++)
+    {
+        for (int j = 0; j < 8; j++)
+            b_hint[i][j] = 0;
+    }
+    for (int i = 0; i < 8; i++)
+    {
+        for (int j = 0; j < 8; j++)
+        {
+            bool s = is_move_legal(s_i, s_j, i, j, turn);
+            if (is_opponents_piece(s_i, s_j, i, j, turn) && s)
+            {
+                swap(board[s_i][s_j], board[i][j]);
+                char c = board[s_i][s_j];
+                board[s_i][s_j] = '\0';
+                if (!is_king_in_check(turn))
+                    b_hint[i][j] = 2;
+                swap(board[s_i][s_j], board[i][j]);
+                board[i][j] = c;
+
+            }
+            else if (s)
+            {
+                swap(board[s_i][s_j], board[i][j]);
+                if (!is_king_in_check(turn))
+                    b_hint[i][j] = 1;
+                swap(board[s_i][s_j], board[i][j]);
+
+            }
+        }
+    }
+    for (int i = 0; i < 8; i++)
+    {
+        for (int j = 0; j < 8; j++)
+        {
+            if (b_hint[i][j] == 1)
+                board[i][j] = '.';
+        }
+    }
+
+}
+void remove_hint()
+{
+    for (int i = 0; i < 8; i++)
+    {
+        for (int j = 0; j < 8; j++)
+        {
+            if (board[i][j] == '.')
+                board[i][j] = ' ';
+        }
+    }
+}
+bool is_box_in_check(int d_i, int d_j, int turn)
+{
+    int t = 0;
+    if (turn == 1)
+        t = 2;
+    else
+        t = 1;
+    for (int i = 0; i < 8; i++)
+    {
+        for (int j = 0; j < 8; j++)
+        {
+            if (is_piece_correct(i, j, t))
+            {
+                if (is_move_legal(i, j, d_i, d_j, t))
+                    return true;
+            }
+        }
+    }
+    return false;
+}
+bool is_king_in_check(int turn)
+{
+    int t = 0;
+    char k = '\0';
+    if (turn == 1)
+    {
+        t = 2;
+        k = 'k';
+    }
+    else
+    {
+        t = 1;
+        k = 'K';
+    }
+    int k_i = 0, k_j = 0;
+    for (int i = 0; i < 8; i++)
+    {
+        for (int j = 0; j < 8; j++)
+        {
+            if (board[i][j] == k)
+            {
+                k_i = i;
+                k_j = j;
+                break;
+            }
+        }
+    }
+    for (int i = 0; i < 8; i++)
+    {
+        for (int j = 0; j < 8; j++)
+        {
+            if (is_piece_correct(i, j, t))
+            {
+                if (is_move_legal(i, j, k_i, k_j, t))
+                    return true;
+            }
+        }
+    }
+    return false;
+
+}
+bool is_opponents_piece(int s_i, int s_j, int d_i, int d_j, int turn)
+{
+    char arr[7] = { 'n','p','k','q','b','r' };
+    for (int i = 0; i < 7; i++)
+    {
+        if (board[d_i][d_j] == ' ' || board[d_i][d_j] == '.')
+            return false;
+        if (board[d_i][d_j] == arr[i] && turn == 2)
+            return true;
+        if (board[d_i][d_j] == arr[i] - 32 && turn == 1)
+            return true;
+    }
+    return false;
+}
+bool knight_validition(int s_i, int s_j, int d_i, int d_j, int turn)
+{
+    int r = d_i - s_i;
+    int c = d_j - s_j;
+    if (c < 0)
+        c *= -1;
+    if (r < 0)
+        r *= -1;
+    if (c == 2 && r == 1 || c == 1 && r == 2)
+    {
+        if (board[d_i][d_j] == ' ' || board[d_i][d_j] == '.')
+            return true;
+        if (is_opponents_piece(s_i, s_j, d_i, d_j, turn))
+            return true;
+    }
+    return false;
+}
+bool rook_validition(int s_i, int s_j, int d_i, int d_j, int turn)
+{
+    if (board[d_i][d_j] != ' ' && board[d_i][d_j] != '.' && !is_opponents_piece(s_i, s_j, d_i, d_j, turn))
+        return false;
+    if (s_i == d_i || s_j == d_j)
+    {
+        if (s_i - d_i < 0)
+        {
+            for (int i = s_i + 1; i < d_i; i++)
+            {
+                if (board[i][s_j] != ' ' && board[i][s_j] != '.')
+                    return false;
+            }
+            return true;
+        }
+        if (s_i - d_i > 0)
+        {
+            for (int i = s_i - 1; i > d_i; i--)
+            {
+                if (board[i][s_j] != ' ' && board[i][s_j] != '.')
+                    return false;
+            }
+            return true;
+        }
+        if (s_j - d_j < 0)
+        {
+            for (int j = s_j + 1; j < d_j; j++)
+            {
+                if (board[s_i][j] != ' ' && board[s_i][j] != '.')
+                    return false;
+            }
+            return true;
+        }
+        if (s_j - d_j > 0)
+        {
+            for (int j = s_j - 1; j > d_j; j--)
+            {
+                if (board[s_i][j] != ' ' && board[s_i][j] != '.')
+                    return false;
+            }
+            return true;
+        }
+        return true;
+    }
+    return false;
+}
+bool pawn_validition(int s_i, int s_j, int d_i, int d_j, int turn)
+{
+    char s = board[s_i][s_j];
+    if (s == 'p')
+    {
+        if (s_i - d_i == -1 && s_j == d_j && (board[d_i][d_j] == ' ' || board[d_i][d_j] == '.'))
+            return true;
+        if (s_i == 1 && s_i - d_i == -2 && s_j == d_j && (board[d_i][d_j] == ' ' || board[d_i][d_j] == '.'))
+        {
+            if (board[d_i - 1][d_j] == ' ' || board[d_i - 1][d_j] == '.')
+                return true;
+        }
+        if (s_i == 4 && board[d_i][d_j] == ' ')
+        {
+            if ((s_i - d_i == -1 && s_j - d_j == -1) || (s_i - d_i == -1 && s_j - d_j == +1))
+            {
+                if (board[d_i + 1][d_j] == ' ' && board[d_i - 1][d_j] == 'P')
+                {
+                    if (history[history_size - 2][d_i][d_j] == ' ' && history[history_size - 2][d_i - 1][d_j] == ' ' && history[history_size - 2][d_i + 1][d_j] == 'P')
+                    {
+                        enpassent = true;
+                        return true;
+                    }
+                }
+            }
+        }
+        if (s_i - d_i == -1 && s_j - d_j == -1 && is_opponents_piece(s_i, s_j, d_i, d_j, turn))
+            return true;
+        if (s_i - d_i == -1 && s_j - d_j == +1 && is_opponents_piece(s_i, s_j, d_i, d_j, turn))
+            return true;
+
+        return false;
+    }
+    if (s == 'P')
+    {
+        if (s_i - d_i == 1 && s_j == d_j && (board[d_i][d_j] == ' ' || board[d_i][d_j] == '.'))
+            return true;
+        if (s_i == 6 && s_i - d_i == 2 && s_j == d_j && (board[d_i][d_j] == ' ' || board[d_i][d_j] == '.'))
+        {
+            if (board[d_i + 1][d_j] == ' ' || board[d_i - 1][d_j] == '.')
+                return true;
+        }
+        if (s_i == 3 && board[d_i][d_j] == ' ')
+        {
+            if ((s_i - d_i == +1 && s_j - d_j == -1) || (s_i - d_i == +1 && s_j - d_j == +1))
+            {
+                if (board[d_i - 1][d_j] == ' ' && board[d_i + 1][d_j] == 'p')
+                {
+                    if (history[history_size - 2][d_i][d_j] == ' ' && history[history_size - 2][d_i + 1][d_j] == ' ' && history[history_size - 2][d_i - 1][d_j] == 'p')
+                    {
+                        enpassent = true;
+                        return true;
+                    }
+                }
+            }
+        }
+        if (s_i - d_i == +1 && s_j - d_j == -1 && is_opponents_piece(s_i, s_j, d_i, d_j, turn))
+            return true;
+        if (s_i - d_i == +1 && s_j - d_j == +1 && is_opponents_piece(s_i, s_j, d_i, d_j, turn))
+            return true;
+
+        return false;
+    }
+    return false;
+}
+bool bishop_validition(int s_i, int s_j, int d_i, int d_j, int turn)
+{
+    if (board[d_i][d_j] != ' ' && board[d_i][d_j] != '.' && !is_opponents_piece(s_i, s_j, d_i, d_j, turn))
+        return false;
+    int r = s_i - d_i;
+    int c = s_j - d_j;
+    if (r < 0)
+        r *= -1;
+    if (c < 0)
+        c *= -1;
+    if (c == r)
+    {
+        if (s_i - d_i < 0)
+        {
+            if (s_j - d_j < 0)
+            {
+                for (int i = s_i + 1, j = s_j + 1; i < d_i; i++, j++)
+                {
+                    if (board[i][j] != ' ' && board[i][j] != '.')
+                        return false;
+                }
+                return true;
+            }
+            if (s_j - d_j > 0)
+            {
+                for (int i = s_i + 1, j = s_j - 1; i < d_i; i++, j--)
+                {
+                    if (board[i][j] != ' ' && board[i][j] != '.')
+                        return false;
+                }
+                return true;
+            }
+        }
+        if (s_i - d_i > 0)
+        {
+            if (s_j - d_j < 0)
+            {
+                for (int i = s_i - 1, j = s_j + 1; i > d_i; i--, j++)
+                {
+                    if (board[i][j] != ' ' && board[i][j] != '.')
+                        return false;
+                }
+                return true;
+            }
+            if (s_j - d_j > 0)
+            {
+                for (int i = s_i - 1, j = s_j - 1; i > d_i; i--, j--)
+                {
+                    if (board[i][j] != ' ' && board[i][j] != '.')
+                        return false;
+                }
+                return true;
+            }
+        }
+    }
+    return false;
+}
+bool queen_validition(int s_i, int s_j, int d_i, int d_j, int turn)
+{
+    return(bishop_validition(s_i, s_j, d_i, d_j, turn) || rook_validition(s_i, s_j, d_i, d_j, turn));
+}
+bool king_validition(int s_i, int s_j, int d_i, int d_j, int turn)
+{
+    if (board[d_i][d_j] != ' ' && board[d_i][d_j] != '.' && !is_opponents_piece(s_i, s_j, d_i, d_j, turn))
+        return false;
+    if (s_i - d_i == 1 || s_i - d_i == -1 || s_j - d_j == 1 || s_j - d_j == -1)
+    {
+        if (s_i - d_i >= -1 && s_i - d_i <= 1 && s_j - d_j >= -1 && s_j - d_j <= 1)
+            return true;
+    }
+    return(castle(s_i, s_j, d_i, d_j, turn));
+}
+bool is_move_legal(int s_i, int s_j, int d_i, int d_j, int turn)
+{
+    if (board[s_i][s_j] == 'n' || board[s_i][s_j] == 'N')
+        return knight_validition(s_i, s_j, d_i, d_j, turn);
+    if (board[s_i][s_j] == 'r' || board[s_i][s_j] == 'R')
+        return rook_validition(s_i, s_j, d_i, d_j, turn);
+    if ((board[s_i][s_j] == 'p' || board[s_i][s_j] == 'P'))
+        return  pawn_validition(s_i, s_j, d_i, d_j, turn);
+    if (board[s_i][s_j] == 'b' || board[s_i][s_j] == 'B')
+        return bishop_validition(s_i, s_j, d_i, d_j, turn);
+    if (board[s_i][s_j] == 'q' || board[s_i][s_j] == 'Q')
+        return queen_validition(s_i, s_j, d_i, d_j, turn);
+    if (board[s_i][s_j] == 'k' || board[s_i][s_j] == 'K')
+        return king_validition(s_i, s_j, d_i, d_j, turn);
+    return false;
+}
+bool is_piece_correct(int s_i, int s_j, int turn)
+{
+    for (char i = 'a'; i < 'z'; i++)
+    {
+        if (turn == 1 && board[s_i][s_j] == i)
+            return true;
+        if (turn == 2 && board[s_i][s_j] == i - 32)
+            return true;
+    }
+    return false;
+}
+void load_board()
+{
+    for (int j = 0, i = 1; j < 8; j++)
+    {
+        board[i][j] = 'p';
+        board[7 - i][7 - j] = 'P';
+    }
+    board[0][0] = 'r';
+    board[0][7] = 'r';
+    board[0][1] = 'n';
+    board[0][6] = 'n';
+    board[0][2] = 'b';
+    board[0][5] = 'b';
+    board[0][3] = 'q';
+    board[0][4] = 'k';
+    board[7][0] = 'R';
+    board[7][7] = 'R';
+    board[7][1] = 'N';
+    board[7][6] = 'N';
+    board[7][2] = 'B';
+    board[7][5] = 'B';
+    board[7][3] = 'Q';
+    board[7][4] = 'K';
+    for (int i = 2; i < 6; i++)
+    {
+        for (int j = 0; j < 8; j++)
+        {
+            board[i][j] = ' ';
+        }
+    }
+}
+void display_board(bool dot)
+{
+    if (mate != true)
+    {
+        if (turn == 1)
+            cout << "            WHITE's TURN\n";
+        else
+            cout << "            BLACK's TURN\n";
+    }
+
+    for (int i = 7; i >= 0; i--)
+    {
+        cout << "  ---------------------------------\n";
+        cout << i + 1 << " |";
+
+        for (int j = 0; j < 8; j++)
+        {
+            cout << " " << board[i][j] << " |";
+        }
+        cout << endl;
+    }
+
+    cout << "  ---------------------------------\n";
+    cout << "    ";
+    for (char ch = 'a'; ch < 'i'; ch++)
+        cout << ch << "   ";
+    cout << endl << endl;
+
+    cout << "-----------------------------------\n";
+    cout << "u : undo                   r : redo\n";
+    cout << "z : resign                 D : draw\n";
+    cout << "-----------------------------------\n";
+}
+
+void swap(char& a, char& b)
+{
+    char temp = a;
+    a = b;
+    b = temp;
+}
+int input(int& a, int& b)
+{
+    char c1 = '\0', c2 = '\0';
+    while (1)
+    {
+        cin >> c1;
+        if (c1 == 'u')
+        {
+            a = 9;
+            b = 9;
+            return 0;
+        }
+        if (c1 == 'r')
+        {
+            a = 10;
+            b = 10;
+            return 0;
+        }
+        if (c1 == 'D')
+        {
+            a = 11;
+            b = 11;
+            return 0;
+        }
+        if (c1 == 'z')
+        {
+            a = 12;
+            b = 12;
+            return 0;
+        }
+        cin >> c2;
+        if (c2 == 'u')
+        {
+            a = 9;
+            b = 9;
+            return 0;
+        }
+        if (c2 == 'r')
+        {
+            a = 10;
+            b = 10;
+            return 0;
+        }
+        if (c2 == 'D')
+        {
+            a = 11;
+            b = 11;
+            return 0;
+        }
+        if (c2 == 'z')
+        {
+            a = 12;
+            b = 12;
+            return 0;
+        }
+        if (c2 < '1' || c2>'8' || c1 < 'a' || c1>'h')
+        {
+            system("cls");
+            display_board(false);
+            cout << "INVALID INDEX!!\nPLEASE TRY AGAIN\n";
+        }
+        else
+            break;
+    }
+    a = int(c2) - 49;
+    b = int(c1) - 97;
+    return 0;
+}
+void save_game()
+{
+    outputs.open("chessgame.txt");
+    for (int i = 0; i < 8; i++)
+    {
+        for (int j = 0; j < 8; j++)
+            outputs << board[i][j];
+        outputs << endl;
+    }
+    outputs << turn;
+    outputs.close();
+}
+bool pre_game()
+{
+    int size = 0;
+    inputs.open("chessgame.txt");
+    if (!inputs)
+    {
+        cout << "FILE DOES NOT EXIST !!\n";
+        return false;
+    }
+    int i = 0, j = 0;
+    char c = '\0';
+    while (inputs.get(c))
+    {
+        if (c != '\n')
+        {
+            size++;
+            board[i][j] = c;
+        }
+        else
+            j--;
+        if (size == 64)
+            break;
+        j++;
+        if (j == 8)
+        {
+            j = 0;
+            i++;
+        }
+    }
+    inputs >> turn;
+    if (size != 64)
+    {
+        cout << "NO PREVIOUS GAME IS SAVED\n";
+        return false;
+    }
+    inputs.close();
+return true;
+
+}
+void win_scene()
+{
+    system("cls");
+    cout << "\n\n\n\n\n\n\n\n\n\n                                                 ";
+    char ch[] = "BLACK";
+    char chh[] = "WHITE";
+    char ch2[] = "WINS";
+
+    for (int i = 0; ch[i] != '\0'; i++)
+    {
+        if (turn == 1)
+            cout << ch[i];
+        else
+            cout << chh[i];
+
+    }
+    cout << " ";
+
+    for (int i = 0; ch2[i] != '\0'; i++)
+    {
+        cout << ch2[i];
+
+    }
+    cout << "\n\n                                             ";
+
+    char ch3[] = "CONGRATULATIONS !!!";
+    for (int k = 0; k < 3; k++)
+    {
+        for (int i = 0; ch3[i] != '\0'; i++)
+        {
+            cout << ch3[i];
+
+        }
+        if (k != 2)
+        {
+            for (int i = 0; i < 19; i++)
+                cout << "\b \b";
+        }
+    }
+
+    system("cls");
+
+}
+void draw_scene()
+{
+    system("cls");
+    cout << "\n\n\n\n\n\n\n\n\n\n                                                 ";
+    char ch[] = "GAME DRAW !!!";
+
+    for (int i = 0; ch[i] != '\0'; i++)
+    {
+        cout << ch[i];
+
+    }
+    cout << " ";
+
+    system("cls");
+
+}
+void save_history()
+{
+    for (int i = 0; i < 8; i++)
+    {
+        for (int j = 0; j < 8; j++)
+        {
+            history[history_size][i][j] = board[i][j];
+        }
+    }
+    turn_history[history_size] = turn;
+    history_size++;
+    max_history = history_size;
+}
+void undo()
+{
+    if (history_size > 1)
+    {
+        history_size--;
+        for (int i = 0; i < 8; i++)
+        {
+            for (int j = 0; j < 8; j++)
+            {
+                board[i][j] = history[history_size - 1][i][j];
+            }
+        }
+        turn = turn_history[history_size - 1];
+    }
+}
+void redo()
+{
+    if (history_size < max_history)
+    {
+        history_size++;
+        for (int i = 0; i < 8; i++)
+        {
+            for (int j = 0; j < 8; j++)
+            {
+                board[i][j] = history[history_size - 1][i][j];
+            }
+        }
+        turn = turn_history[history_size - 1];
+    }
+}
